@@ -1,176 +1,147 @@
-import vgamepad as vg
+"""Console controller. Enter 1 to start and press Ctrl+C to stop."""
+
 import random
+import sys
 import time
-import math
 from datetime import datetime
 
+STICK_MIN, STICK_MAX = -32768, 32767
+STEP_SECONDS = 0.02
+JUMP_SECONDS = 0.08
+JUMP_CHANCE = 0.15
+COMBAT_CHANCE = 0.4
+TACTICAL_SHOT_CHANCE = 0.2
+EXTRA_JUMP_CHANCE = 0.1
 
-def create_controller():
-    try:
-        return vg.VX360Gamepad()
-    except Exception as e:
-        print(f"Error creating controller: {e}")
-        return None
-    time.sleep(300)
 
-class HumanlikeMovement:
-    def __init__(self):
-        self.last_x = 0
-        self.last_y = 0
-        self.current_direction = 0
-        
-    def smooth_camera(self, target_x, target_y, steps=10):
-        """Generate smooth camera movement values"""
-        x_step = (target_x - self.last_x) / steps
-        y_step = (target_y - self.last_y) / steps
-        
-        for i in range(steps):
-            current_x = self.last_x + x_step * i
-            current_y = self.last_y + y_step * i
-            yield (int(current_x), int(current_y))
-            
-        self.last_x = target_x
-        self.last_y = target_y
+class Controller:
+    def __init__(self, pad, jump_button):
+        self.pad = pad
+        self.jump_button = jump_button
 
-def human_like_scan(gamepad, movement):
-    """Smooth, human-like camera movement"""
-    # Generate a natural looking sweep
-    target_x = random.randint(-16384, 16384)
-    target_y = random.randint(-8192, 8192)  # Less vertical movement
-    
-    for x, y in movement.smooth_camera(target_x, target_y):
-        gamepad.right_joystick(x_value=x, y_value=y)
-        gamepad.update()
-        time.sleep(0.02)  # Smooth 50Hz updates
+    def reset(self):
+        self.pad.reset()
+        self.pad.update()
 
-def combat_sequence(gamepad, movement):
-    """Simulates combat movement with shooting and jumping"""
-    # Aim and shoot sequence
-    for _ in range(random.randint(1, 3)):
-        # Quick aim adjustment
-        target_x = random.randint(-8192, 8192)
-        target_y = random.randint(-4096, 4096)
-        
-        for x, y in movement.smooth_camera(target_x, target_y, steps=5):
-            gamepad.right_joystick(x_value=x, y_value=y)
-            gamepad.update()
-            time.sleep(0.02)
-        
-        # Trigger pull (right trigger for shooting)
-        gamepad.right_trigger(value=255)
-        gamepad.update()
-        time.sleep(random.uniform(0.1, 0.3))
-        gamepad.right_trigger(value=0)
-        gamepad.update()
+    def move(self):
+        self.pad.left_joystick(
+            x_value=random.randint(STICK_MIN, STICK_MAX),
+            y_value=random.randint(STICK_MIN, STICK_MAX),
+        )
+        self.pad.update()
 
-def jump_and_move(gamepad):
-    """Performs jump with movement"""
-    # Press A button (jump)
-    gamepad.press_button(button=vg.XUSB_BUTTON.XUSB_GAMEPAD_A)
-    gamepad.update()
-    
-    # Add some movement while jumping
-    gamepad.left_joystick(
-        x_value=random.randint(-32768, 32767),
-        y_value=random.randint(-32768, 32767)
-    )
-    gamepad.update()
-    
-    
-    
-    # Release jump button
-    gamepad.release_button(button=vg.XUSB_BUTTON.XUSB_GAMEPAD_A)
-    gamepad.update()
+    def look(self, x, y, steps=10):
+        # Each sweep starts and ends at neutral.
+        if type(steps) is not int or steps < 1:
+            raise ValueError("steps must be a positive integer")
+        if not all(STICK_MIN <= v <= STICK_MAX for v in (x, y)):
+            raise ValueError("Stick position out of range")
+        try:
+            for i in range(1, steps + 1):
+                self.pad.right_joystick(
+                    x_value=round(x * i / steps), y_value=round(y * i / steps)
+                )
+                self.pad.update()
+                time.sleep(STEP_SECONDS)
+        finally:
+            self.pad.right_joystick(x_value=0, y_value=0)
+            self.pad.update()
 
-def natural_movement_sequence(gamepad, movement):
-    """Combines movement, looking, and combat in a natural way"""
-    # Move in a direction
-    gamepad.left_joystick(
-        x_value=random.randint(-32768, 32767),
-        y_value=random.randint(-32768, 32767)
-    )
-    
-    # Look around naturally
-    human_like_scan(gamepad, movement)
-    
-    # Chance to jump
-    if random.random() < 0.15:  # 15% chance to jump
-        jump_and_move(gamepad)
-    
-    # Chance to engage in combat
-    if random.random() < 0.4:  # 40% chance to shoot
-        combat_sequence(gamepad, movement)
+    def shoot(self, duration):
+        try:
+            self.pad.right_trigger(value=255)
+            self.pad.update()
+            time.sleep(duration)
+        finally:
+            self.pad.right_trigger(value=0)
+            self.pad.update()
 
-def tactical_movement(gamepad, movement):
-    """Simulates tactical checking of corners and angles"""
-    angles = [
-        (16384, 0),    # Right
-        (-16384, 0),   # Left
-        (8192, -4096), # Up-right
-        (-8192, -4096) # Up-left
-    ]
-    
-    for angle_x, angle_y in random.sample(angles, random.randint(2, 3)):
-        for x, y in movement.smooth_camera(angle_x, angle_y):
-            gamepad.right_joystick(x_value=x, y_value=y)
-            gamepad.update()
-            time.sleep(0.02)
-            
-        # Pause briefly at each angle
-        time.sleep(random.uniform(0.1, 0.3))
-        
-        # Chance to shoot while checking angle
-        if random.random() < 0.2:  # 20% chance
-            gamepad.right_trigger(value=255)
-            gamepad.update()
-            time.sleep(random.uniform(0.1, 0.2))
-            gamepad.right_trigger(value=0)
-            gamepad.update()
+    def jump_and_move(self):
+        self.move()
+        try:
+            self.pad.press_button(button=self.jump_button)
+            self.pad.update()
+            time.sleep(JUMP_SECONDS)
+        finally:
+            self.pad.release_button(button=self.jump_button)
+            self.pad.update()
+
+    def run_action(self, action):
+        try:
+            action()
+        finally:
+            self.reset()
+
+    def human_like_scan(self):
+        self.look(random.randint(-16384, 16384), random.randint(-8192, 8192))
+
+    def combat_sequence(self):
+        for _ in range(random.randint(1, 3)):
+            self.look(random.randint(-8192, 8192), random.randint(-4096, 4096), steps=5)
+            self.shoot(random.uniform(0.1, 0.3))
+
+    def natural_movement_sequence(self):
+        self.move()
+        self.human_like_scan()
+        if random.random() < JUMP_CHANCE:
+            self.jump_and_move()
+        if random.random() < COMBAT_CHANCE:
+            self.combat_sequence()
+
+    def tactical_movement(self):
+        positions = [(16384, 0), (-16384, 0), (8192, -4096), (-8192, -4096)]
+        for x, y in random.sample(positions, random.randint(2, 3)):
+            self.look(x, y)
+            time.sleep(random.uniform(0.1, 0.3))
+            if random.random() < TACTICAL_SHOT_CHANCE:
+                self.shoot(random.uniform(0.1, 0.2))
+
+    def run(self):
+        actions = [
+            (self.natural_movement_sequence, "Natural movement"),
+            (self.tactical_movement, "Tactical checking"),
+            (self.combat_sequence, "Combat sequence"),
+            (self.human_like_scan, "Looking around"),
+        ]
+        while True:
+            action, name = random.choice(actions)
+            print(f"{datetime.now():%H:%M:%S} - {name}")
+            self.run_action(action)
+            time.sleep(random.uniform(0.2, 0.6))
+            if random.random() < EXTRA_JUMP_CHANCE:
+                self.run_action(self.jump_and_move)
+
+
+def wait_for_start():
+    while input("Enter 1 to start or Ctrl+C to exit: ").strip() != "1":
+        print("Please enter 1.")
+
 
 def main():
-    flag=0
-    print("Initializing enhanced controller script...")
-    gamepad = create_controller()
-    movement = HumanlikeMovement()
-    
-    if not gamepad:
-        print("Failed to create controller. Exiting...")
-        return
-    
-    print("Starting enhanced movement script...")
-    print("Press Ctrl+C to stop")
-    
-    actions = [
-        (natural_movement_sequence, "Natural movement"),
-        (tactical_movement, "Tactical checking"),
-        (combat_sequence, "Combat sequence"),
-        (human_like_scan, "Looking around")
-    ]
-    
     try:
-        while flag==0:
-            flag=bool(input("1 to start"))
-        while flag==1:
-            # Select and execute a random action
-            action, name = random.choice(actions)
-            print(f"{datetime.now().strftime('%H:%M:%S')} - {name}")
-            
-            # Execute the action
-            action(gamepad, movement)
-            
-            # Short, variable delay between actions
-            time.sleep(random.uniform(0.2, 0.6))
-            
-            # Occasionally jump
-            if random.random() < 0.1:  # 20% chance
-                jump_and_move(gamepad)
-            
-    except KeyboardInterrupt:
-        print("\nScript stopped by user")
-    finally:
-        if gamepad:
-            gamepad.reset()
-            print("Controller reset")
+        try:
+            import vgamepad as vg
+        except ModuleNotFoundError as exc:
+            if exc.name != "vgamepad":
+                raise
+            print("Install vgamepad with python -m pip install -r requirements.txt",
+                  file=sys.stderr)
+            return 1
+
+        wait_for_start()
+        controller = Controller(vg.VX360Gamepad(), vg.XUSB_BUTTON.XUSB_GAMEPAD_A)
+        try:
+            print("Controller ready. Press Ctrl+C to stop.")
+            controller.run()
+        finally:
+            controller.reset()
+    except (KeyboardInterrupt, EOFError):
+        print("\nStopped.")
+    except Exception as exc:
+        print(f"Controller error ({type(exc).__name__}): {exc}", file=sys.stderr)
+        return 1
+    return 0
+
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
