@@ -1,9 +1,8 @@
-"""Console controller. Enter 1 to start and press Ctrl+C to stop."""
-
+import argparse
+from session_control import Session, hotkeys
 import random
 import sys
 import time
-from datetime import datetime
 
 STICK_MIN, STICK_MAX = -32768, 32767
 STEP_SECONDS = 0.02
@@ -15,7 +14,8 @@ EXTRA_JUMP_CHANCE = 0.1
 
 
 class Controller:
-    def __init__(self, pad, jump_button):
+    def __init__(self, pad, jump_button, wait=None):
+        self.wait = wait or time.sleep
         self.pad = pad
         self.jump_button = jump_button
 
@@ -42,7 +42,7 @@ class Controller:
                     x_value=round(x * i / steps), y_value=round(y * i / steps)
                 )
                 self.pad.update()
-                time.sleep(STEP_SECONDS)
+                self.wait(STEP_SECONDS)
         finally:
             self.pad.right_joystick(x_value=0, y_value=0)
             self.pad.update()
@@ -51,7 +51,7 @@ class Controller:
         try:
             self.pad.right_trigger(value=255)
             self.pad.update()
-            time.sleep(duration)
+            self.wait(duration)
         finally:
             self.pad.right_trigger(value=0)
             self.pad.update()
@@ -61,7 +61,7 @@ class Controller:
         try:
             self.pad.press_button(button=self.jump_button)
             self.pad.update()
-            time.sleep(JUMP_SECONDS)
+            self.wait(JUMP_SECONDS)
         finally:
             self.pad.release_button(button=self.jump_button)
             self.pad.update()
@@ -92,32 +92,28 @@ class Controller:
         positions = [(16384, 0), (-16384, 0), (8192, -4096), (-8192, -4096)]
         for x, y in random.sample(positions, random.randint(2, 3)):
             self.look(x, y)
-            time.sleep(random.uniform(0.1, 0.3))
+            self.wait(random.uniform(0.1, 0.3))
             if random.random() < TACTICAL_SHOT_CHANCE:
                 self.shoot(random.uniform(0.1, 0.2))
 
-    def run(self):
-        actions = [
-            (self.natural_movement_sequence, "Natural movement"),
-            (self.tactical_movement, "Tactical checking"),
-            (self.combat_sequence, "Combat sequence"),
-            (self.human_like_scan, "Looking around"),
-        ]
-        while True:
-            action, name = random.choice(actions)
-            print(f"{datetime.now():%H:%M:%S} - {name}")
-            self.run_action(action)
-            time.sleep(random.uniform(0.2, 0.6))
-            if random.random() < EXTRA_JUMP_CHANCE:
-                self.run_action(self.jump_and_move)
+    def cycle(self):
+        action = random.choice([
+            self.natural_movement_sequence, self.tactical_movement,
+            self.combat_sequence, self.human_like_scan,
+        ])
+        self.run_action(action)
+        self.wait(random.uniform(0.2, 0.6))
+        if random.random() < EXTRA_JUMP_CHANCE:
+            self.run_action(self.jump_and_move)
 
 
-def wait_for_start():
-    while input("Enter 1 to start or Ctrl+C to exit: ").strip() != "1":
-        print("Please enter 1.")
-
-
-def main():
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Windows controller timer")
+    parser.add_argument("--minutes", type=int, default=0,
+                        help="Active minutes before exit (0 = unlimited)")
+    minutes = parser.parse_args(argv).minutes
+    if minutes < 0:
+        parser.error("--minutes must be non-negative")
     try:
         try:
             import vgamepad as vg
@@ -128,13 +124,24 @@ def main():
                   file=sys.stderr)
             return 1
 
-        wait_for_start()
-        controller = Controller(vg.VX360Gamepad(), vg.XUSB_BUTTON.XUSB_GAMEPAD_A)
-        try:
-            print("Controller ready. Press Ctrl+C to stop.")
-            controller.run()
-        finally:
-            controller.reset()
+        with hotkeys() as poll:
+            session = Session(poll, minutes * 60)
+            controller = None
+
+            def cycle():
+                nonlocal controller
+                if controller is None:
+                    controller = Controller(vg.VX360Gamepad(), vg.XUSB_BUTTON.XUSB_GAMEPAD_A,
+                                            session.wait)
+                    session.wait(0)
+                controller.cycle()
+
+            print("Ctrl+Alt + F6 start | F7 pause | F8 resume | F9 stop | Ctrl+C exit")
+            try:
+                session.run(cycle)
+            finally:
+                if controller is not None:
+                    controller.reset()
     except (KeyboardInterrupt, EOFError):
         print("\nStopped.")
     except Exception as exc:

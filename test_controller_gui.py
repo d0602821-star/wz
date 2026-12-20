@@ -1,4 +1,3 @@
-import sys
 import unittest
 from unittest.mock import Mock, call, patch
 
@@ -8,15 +7,10 @@ import controller_gui as app
 class ControllerTests(unittest.TestCase):
     def setUp(self):
         self.pad = Mock()
-        self.c = app.Controller(self.pad, "A")
         timer = patch.object(app.time, "sleep")
         self.sleep = timer.start()
+        self.c = app.Controller(self.pad, "A")
         self.addCleanup(timer.stop)
-
-    def test_start(self):
-        with patch("builtins.input", side_effect=["", "0", "abc", "1"]) as read:
-            app.wait_for_start()
-            self.assertEqual(read.call_count, 4)
 
     def test_target_then_neutral(self):
         self.c.look(-32768, 32767, 2)
@@ -61,22 +55,6 @@ class ControllerTests(unittest.TestCase):
                 self.c.run_action(action)
                 self.assertEqual(self.pad.method_calls[-2:], [call.reset(), call.update()])
                 self.pad.reset_mock()
-
-    def test_stop_during_pause(self):
-        vg = Mock()
-        vg.VX360Gamepad.return_value = self.pad
-
-        def stop_in_pause(seconds):
-            if seconds != app.STEP_SECONDS:
-                self.assertEqual(self.pad.method_calls[-2:], [call.reset(), call.update()])
-                raise KeyboardInterrupt
-
-        self.sleep.side_effect = stop_in_pause
-        with patch.dict(sys.modules, {"vgamepad": vg}), patch("builtins.input", return_value="1"), \
-                patch.object(app.random, "choice", side_effect=lambda actions: actions[-1]):
-            self.assertEqual(app.main(), 0)
-        self.assertEqual(self.pad.reset.call_count, 2)
-
 
 if __name__ == "__main__":
     unittest.main()
