@@ -9,7 +9,7 @@ WM_HOTKEY = 0x0312
 
 
 @contextmanager
-def hotkeys():
+def hotkeys(keys=(6, 7, 8, 9)):
     api = ctypes.WinDLL("user32", use_last_error=True)
     registered = []
     msg = wintypes.MSG()
@@ -20,10 +20,10 @@ def hotkeys():
         return None
 
     try:
-        for key in (STOP, START, PAUSE, RESUME):
+        for key, number in enumerate(keys, 1):
             # MOD_NOREPEAT | MOD_CONTROL | MOD_ALT
-            if not api.RegisterHotKey(None, key, 0x4003, 0x74 + key):
-                raise OSError(ctypes.get_last_error(), f"Cannot register Ctrl+Alt+F{5+key}")
+            if not api.RegisterHotKey(None, key, 0x4003, 0x6F + number):
+                raise OSError(ctypes.get_last_error(), f"Cannot register Ctrl+Alt+F{number}")
             registered.append(key)
         yield poll
     finally:

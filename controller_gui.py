@@ -96,14 +96,18 @@ class Controller:
             if random.random() < TACTICAL_SHOT_CHANCE:
                 self.shoot(random.uniform(0.1, 0.2))
 
-    def cycle(self):
+    def cycle(self, log=None):
         action = random.choice([
             self.natural_movement_sequence, self.tactical_movement,
             self.combat_sequence, self.human_like_scan,
         ])
+        if log:
+            log(action.__name__)
         self.run_action(action)
         self.wait(random.uniform(0.2, 0.6))
         if random.random() < EXTRA_JUMP_CHANCE:
+            if log:
+                log("jump_and_move")
             self.run_action(self.jump_and_move)
 
 
