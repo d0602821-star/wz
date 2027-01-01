@@ -7,6 +7,7 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import ttk, messagebox
 from PIL import Image
+from glow import Glow as button, theme
 from controller_gui import Controller
 from session_control import Session, Interrupted, START, STOP, PAUSE, RESUME, hotkeys, hms
 from match_gate import Gate, capture, window, matches, u
@@ -18,7 +19,7 @@ ACTIONS = dict(human_like_scan="Обзор", combat_sequence="Стрельба",
                jump_and_move="Прыжок", tactical_movement="Проверка направлений",
                natural_movement_sequence="Движение")
 NAMES = ["Старт", "Пауза", "Продолжить", "Стоп"]
-BG, CARD, FG, DIM, GREEN = "#101722", "#1b2636", "#f0f5ff", "#a9bdd3", "#66e3bb"
+BG, CARD, FG, DIM, GREEN = "#0d1625", "#19273d", "#f0f5ff", "#a9bdd3", "#66e3bb"
 
 
 class Worker(threading.Thread):
@@ -159,12 +160,6 @@ def label(parent, title, size=10, color=FG, bold=False):
                     font=("Segoe UI", size, "bold" if bold else "normal"))
 
 
-def button(parent, title, fn, color="#31445c"):
-    return tk.Button(parent, text=title, command=fn, relief="flat", bg=color,
-                     fg="white", activebackground="#42607a", activeforeground="white",
-                     font=("Segoe UI", 10, "bold"), cursor="hand2", padx=10, pady=5)
-
-
 def row(parent, bg=CARD):
     f = tk.Frame(parent, bg=bg)
     f.pack(fill="x", pady=4)
@@ -174,9 +169,10 @@ def row(parent, bg=CARD):
 class Panel:
     def __init__(self, root):
         self.root = root
-        root.title("WZ  /  Панель управления")
+        theme(root)
+        root.title("WZ Panel  •  0.4.0 beta 1")
         root.configure(bg=BG, padx=20, pady=12)
-        root.minsize(740, 580)
+        root.minsize(820, 620)
         self.worker = Worker()
         self.worker.start()
         self.active = self.busy = False
@@ -185,7 +181,7 @@ class Panel:
         except (OSError, ValueError):
             self.cfg = {}
         header = row(root, BG)
-        label(header, "WZ   /   Управление", 17, FG, True).pack(side="left")
+        label(header, "WZ   /   Панель управления", 17, FG, True).pack(side="left")
         self.pad = label(header, "Геймпад • Отключён", 10, DIM)
         self.pad.pack(side="right")
         top = row(root)

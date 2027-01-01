@@ -1,7 +1,7 @@
 Unicode True
 !include "MUI2.nsh"
 !include "x64.nsh"
-Name "WZ Panel"
+Name "WZ Panel 0.4.0 beta 1"
 OutFile "..\WZPanel-Setup.exe"
 InstallDir "$PROGRAMFILES64\WZ Panel"
 RequestExecutionLevel admin
@@ -40,6 +40,7 @@ Section
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateShortcut "$SMPROGRAMS\WZ Panel.lnk" "$INSTDIR\WZPanel.exe"
   CreateShortcut "$DESKTOP\WZ Panel.lnk" "$INSTDIR\WZPanel.exe"
+  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\WZPanel" "DisplayVersion" "0.4.0-beta.1"
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\WZPanel" "DisplayName" "WZ Panel"
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\WZPanel" "UninstallString" '"$INSTDIR\Uninstall.exe"'
 SectionEnd

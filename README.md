@@ -1,4 +1,22 @@
-# WZ Panel для Windows 10/11 x64
+# WZ Panel 0.4.0 beta 1 · Windows 10/11 x64
+
+Панель управления виртуальным геймпадом для Warzone. Настройте горячие клавиши и лимит времени, следите за таймером и журналом сеанса.
+
+**[Скачать WZPanel-Setup.exe](https://github.com/d0602821-star/wz/releases/download/v0.4.0-beta.1/WZPanel-Setup.exe)** · [Релиз](https://github.com/d0602821-star/wz/releases/tag/v0.4.0-beta.1) · [SHA-256](SHA256SUMS.txt)
+
+![Панель с таймером, горячими клавишами и журналом](screenshots/Panel.png)
+
+### Как реагируют кнопки
+
+При наведении блик один раз проходит справа налево. Мягкое свечение следует за указателем, пока он остаётся над кнопкой. При нажатии кнопка утапливается. Доступен и выбор с клавиатуры через Tab, Enter или пробел.
+
+![Блик на кнопке запуска](screenshots/Shimmer.gif)
+
+[Посмотреть панель при наведении](screenshots/Hover.png)
+
+## Установка
+
+Сверьте результат команды PowerShell `Get-FileHash .\WZPanel-Setup.exe -Algorithm SHA256` с контрольной суммой релиза. Установщик без цифровой подписи. Версия прошла автономные тесты. Установка драйвера и работа в игре для этой сборки не проверялись.
 
 Запустите WZPanel-Setup.exe с правами администратора. Установщик включает Python, Tcl/Tk, Pillow, vgamepad и ViGEmBus x64. При отсутствии службы ViGEmBus установит драйвер. Если потребуется, перезагрузите компьютер. Ярлыки появятся на рабочем столе и в меню «Пуск». Удаление через «Приложения» оставляет общий драйвер и пользовательские параметры.
 
@@ -25,6 +43,7 @@
 $env:VGAMEPAD_SKIP_VIGEMBUS_INSTALL = 'true'
 python -m pip install -r requirements.txt pyinstaller
 python -m unittest
+python preview.py
 ./build.ps1
 ```
 
